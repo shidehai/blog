@@ -1,8 +1,8 @@
 # Site and CMS deployment
 
-Production runs Caddy, site, cms and PostgreSQL. Publishing content commits a CMS transaction. For a code release, build the site and CMS images from a reviewed commit. Neither build needs CMS or database credentials.
+Production runs site, cms and PostgreSQL. Publishing content commits a CMS transaction. For a code release, build the site and CMS images from a reviewed commit. Neither build needs CMS or database credentials.
 
-One hostname serves the public blog at `/` and the CMS at `/admin`. Set only SITE_DOMAIN; no CMS_DOMAIN or subdomain DNS record is required. Next.js builds the CMS with `/admin` as its fixed basePath. Caddy forwards `/admin` and `/admin/*` to CMS without stripping the prefix, and sends all other paths to site. Both applications must be upgraded together for this path change; no database/content migration is needed. CMS_ORIGIN and CMS_INTERNAL_URL remain root origins without `/admin`: clients add the shared prefix to HTTP paths. The host-only Secure cookie retains Path=/ and exact Origin checks.
+One hostname serves the public blog at `/` and the CMS at `/admin`. Set only SITE_DOMAIN; no CMS_DOMAIN or subdomain DNS record is required. Next.js builds the CMS with `/admin` as its fixed basePath. The host HTTP endpoints are `127.0.0.1:4322` for `/admin` and its subpaths (prefix intact), and `127.0.0.1:4321` for the blog. Public HTTPS is managed outside this project. CMS_ORIGIN and CMS_INTERNAL_URL remain root origins without `/admin`: clients add the shared prefix to HTTP paths. The host-only Secure cookie retains Path=/ and exact Origin checks.
 
 For a first deployment on Debian 12, use the root `docker-compose.yml` and `sh scripts/setup-vps.sh`, following the [Chinese VPS guide](vps-first-deploy.md). The script creates protected configuration, builds the images sequentially, pins their actual local image IDs, initializes a new database and owner, and optionally restores a current CMS bundle with `--import DIR`. Repeating it preserves existing credentials, owner sessions and completed imports. The advanced host/registry setup below remains available; the forced SSH publisher still requires registry digest references.
 
@@ -20,25 +20,25 @@ install -m 0644 ops/env/deploy.env.example /etc/blog/deploy.env
 
 Replace all placeholders. Set SITE_IMAGE and CMS_IMAGE to reviewed registry digests. Set CMS_DATABASE_URL to a dedicated role owning author_cms, not the PostgreSQL administrator or an identity from a retired service. Set one random CMS_READ_TOKEN shared only by cms and the site server. Compose supplies the public HTTPS origins, SITE_URL from SITE_DOMAIN, and internal CMS URL. Outside Compose, set SITE_URL explicitly to the public root HTTP(S) origin. URI-encode database passwords. Environment files never enter Git, image builds or logs.
 
-Create postgres, cms/media, backup-staging and caddy data/config/logs under BLOG_DATA_ROOT. The CMS media directory must be writable by UID/GID 1000. Protected source recovery archives remain separate from live service storage. The backup staging directory must be writable by the operations image user. Render Compose before starting any service:
+Create postgres, cms/media and backup-staging under BLOG_DATA_ROOT. The CMS media directory must be writable by UID/GID 1000. Protected source recovery archives remain separate from live service storage. The backup staging directory must be writable by the operations image user. Render Compose before starting any service:
 
 ```sh
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml config --quiet
-docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml build postgres caddy
+docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml build postgres
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d postgres
 ```
 
 Before first CMS startup, create blog_cms and its schema in the configured database using the administrator and interactive psql password command described in [CMS setup](../../author-cms/README.md). Review actual role membership and inherited grants; it must not read legacy tables. CMS startup runs checksum-validated migrations as that role before serving requests. Do not grant superuser to repair a failed schema setup.
 
-Set the owner password through stdin (never a command-line argument), then start the reviewed CMS/site/Caddy services. The CMS command below reads a password supplied through the caller's stdin:
+Set the owner password through stdin (never a command-line argument), then start the reviewed application services. The CMS command below reads a password supplied through the caller's stdin:
 
 ```sh
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d cms
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml exec -T cms node author-cms/scripts/manage.mjs owner --password-stdin
-docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d site caddy
+docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d site
 ```
 
-When migrating, follow [CMS cutover](cms-migration.md) instead of starting an empty CMS as the formal source. Verify actual running port mappings: only Caddy publishes host ports. Site and CMS run as node with read-only roots, a writable media bind mount only for CMS, and /tmp tmpfs.
+When migrating, follow [CMS cutover](cms-migration.md) instead of starting an empty CMS as the formal source. Verify actual running port mappings: only site and CMS publish loopback ports; PostgreSQL has no host mapping. Site and CMS run as node with read-only roots, a writable media bind mount only for CMS, and /tmp tmpfs.
 
 ## Site-only deployment with a restricted SSH key
 
@@ -46,7 +46,7 @@ For a registry deployment, [check the images locally](#local-image-checks), push
 
 Install the dedicated public key using `ops/ssh/authorized_keys.example` and pin the verified VPS host key in the client's `known_hosts`. The deploy key restricts forwarding, PTY and shell access. Pass one allow-listed `ghcr.io/<owner>/<repository>@sha256:<64 lowercase hex>` site reference as the SSH command. Do not add an unrestricted duplicate key entry. For private packages, give the host account a read-only GHCR pull credential stored outside application backups.
 
-Under flock, deploy-site.sh resolves the actual running site digest, starts a portless candidate, verifies process and content availability, and removes it before traffic replacement. It records previous/pending state atomically, recreates only site, reloads Caddy DNS, and checks public HTTPS. A failure after replacement restores the previous compatible site digest and exits nonzero. If rollback also fails, exit 70 retains pending-deploy.env for investigation. An idempotent digest request only smokes the live site. Cleanup is restricted to unused images in the configured repository and preserves current/previous digests.
+Under flock, deploy-site.sh resolves the actual running site digest, starts a portless candidate, verifies process and content availability, and removes it before traffic replacement. It records previous/pending state atomically, recreates only site, and checks public HTTPS. A failure after replacement restores the previous compatible site digest and exits nonzero. If rollback also fails, exit 70 retains pending-deploy.env for investigation. An idempotent digest request only smokes the live site. Cleanup is restricted to unused images in the configured repository and preserves current/previous digests.
 
 The state directory uses 0700, files 0600; deploy.env must be root-owned and not group/world writable. Preserve pending state until the running digest and failure logs have been inspected. Deploy the recorded CMS digest in a separate reviewed maintenance window.
 
@@ -70,9 +70,8 @@ CMS_READ_TOKEN=isolated-inspection-token-32-characters sh scripts/assert-image-s
 CMS_READ_TOKEN=isolated-inspection-token-32-characters sh scripts/assert-image-secret-free.sh blog-cms:local
 ```
 
-For the infrastructure images, `sh scripts/test-infra-image.sh caddy` (also
-`postgres` and `backup`) builds the shipping Compose target and prints its image
-ID. Scan each ID with the same HIGH/CRITICAL gate as the two applications.
+For the infrastructure images, run `sh scripts/test-infra-image.sh postgres` and
+`sh scripts/test-infra-image.sh backup`. Each builds the shipping Compose target and prints its image ID. Scan each ID with the same HIGH/CRITICAL gate as the two applications.
 
 The CMS smoke creates its own isolated database/container/network, uses a non-superuser schema owner, proves legacy table reads denied, and tests CLI, login, Sharp upload and publication under read-only/non-root constraints. It does not contact production or modify existing containers.
 

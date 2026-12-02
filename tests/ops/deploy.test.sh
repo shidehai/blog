@@ -70,7 +70,6 @@ assert_equal "$old_ref" "$(cat "$case_root/state/previous-image")" "successful d
 assert_equal "SITE_IMAGE=$target_ref" "$(cat "$case_root/state/site-image.env")" "Compose image override must persist"
 [ ! -e "$case_root/state/pending-deploy.env" ] || fail_test "successful deploy must clear pending state"
 assert_file_contains "$case_root/mock/docker.log" "compose-up $target_ref" "target must replace the site service"
-assert_file_contains "$case_root/mock/docker.log" "caddy-reload $target_ref" "Caddy must reload after replacement"
 assert_file_contains "$case_root/mock/docker.log" "image-rm $stale_ref" "scoped cleanup must remove stale repository digest"
 assert_file_not_contains "$case_root/mock/docker.log" "image-rm $old_ref" "cleanup must protect rollback digest"
 pass_test "successful candidate replacement records current and prior digests"
@@ -103,7 +102,6 @@ assert_equal "$target_ref" "$(cat "$case_root/state/current-image")" "recovery m
 assert_equal "$old_ref" "$(cat "$case_root/state/previous-image")" "recovery must retain the interrupted rollback digest"
 assert_equal "SITE_IMAGE=$target_ref" "$(cat "$case_root/state/site-image.env")" "recovery must persist the switched image override"
 [ ! -e "$case_root/state/pending-deploy.env" ] || fail_test "successful recovery must clear pending state"
-assert_file_contains "$case_root/mock/docker.log" "caddy-reload $target_ref" "recovery must refresh Caddy DNS"
 assert_file_contains "$case_root/output" "recovery=completed" "interrupted recovery must be diagnosable"
 pass_test "interrupted post-switch deployment is reconciled from actual state"
 

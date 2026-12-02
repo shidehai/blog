@@ -2,29 +2,29 @@
 
 ## 1. Scope / Trigger
 
-Read for Docker, Compose, Caddy, env wiring or storage changes.
+Read for Docker, Compose, env wiring or storage changes.
 
 ## 2. Signatures
 
 - Docker targets: `development`, `runtime` (site 4321), `cms-runtime` (CMS 4322).
-- `deploy/compose.yaml`: Caddy/site/cms/postgres, optional backup/restore/maintenance.
+- `deploy/compose.yaml`: site/cms/postgres, optional backup/restore/maintenance.
 - `docker-compose.yml`: default VPS entrypoint; includes the shared production model
   plus `deploy/compose.standalone.yaml` for source builds and empty-volume PostgreSQL
   role initialization. Requires Compose >=2.20; production ports/networks stay intact.
 - `scripts/setup-vps.sh [--import DIR]`: first-run orchestration; private config,
   sequential builds, pinned actual image IDs, migrations and owner only if absent.
   Advanced flags: `--env-file FILE --data-dir DIR --compose-override FILE --skip-build`.
-  Noninteractive public inputs: SITE_DOMAIN, ACME_EMAIL. One hostname serves the
+  Noninteractive public input: SITE_DOMAIN. One hostname serves the
   blog at `/` and the CMS at `/admin`; no CMS_DOMAIN is needed.
 - `deploy/compose.dev.yaml`: localhost ports, dependency-preserving source mounts.
 - `deploy/compose.local.yaml`: persistent local runtime, immutable local image IDs,
-  site/CMS loopback 4321/4322, PostgreSQL loopback 55433, opt-in Caddy.
+  site/CMS loopback 4321/4322, PostgreSQL loopback 55433.
 - `author-cms/lib/` + `migrations/`: domain and ordered SQL.
 - `packages/content-contracts/` + `packages/markdown/`: shared schemas/rendering.
 
 ## 3. Contracts
 
-Only Caddy publishes production ports. Site joins web; CMS joins web and internal
+Only site (4321) and CMS (4322) publish production ports, bound to 127.0.0.1. Site joins web; CMS joins web and internal
 data; PostgreSQL joins data only. Applications run as node with read-only roots,
 /tmp tmpfs. CMS writes `/data/cms-media`, prepared for uid/gid 1000 on the host.
 Persistent data lives under BLOG_DATA_ROOT, outside images/Git.
@@ -85,19 +85,18 @@ collect-runtime-font-notices.mjs appends actual installed font copyright/license
 metadata to THIRD_PARTY_NOTICES.txt. Preserve original SVG bytes alongside the actual
 PNG display file; cross-platform rasterization need not be byte-identical.
 
-Caddy caches only /_next/static/* immutably. HTML/RSC/API/media use no-store. The
+Next.js caches only /_next/static/* immutably. HTML/RSC/API/media use no-store. The
 forced SSH command updates site only; CMS/schema upgrades are reviewed maintenance.
 Format 2 backups include validated DB dump and actual CMS media (including originals);
 no retired uploads directory is required. Restore accepts formats 1/2 only and checks
 CMS media presence plus empty targets before importing the database. Ownership repair stays inside author_cms.
 
 CMS always builds with basePath `/admin`; the dependency-free
-`@blog/content-contracts/paths` owns CMS_BASE_PATH/cmsPath. Caddy matches exactly
-`/admin` or `/admin/*` and preserves the prefix. Production CMS_ORIGIN and
+`@blog/content-contracts/paths` owns CMS_BASE_PATH/cmsPath. The CMS origin serves `/admin` and its subpaths with the prefix intact. Production CMS_ORIGIN and
 CMS_SITE_ORIGIN both equal the public site origin. CMS_INTERNAL_URL stays an
 internal root origin; site readers, media proxy and middleware append cmsPath.
 CMS health is `/admin/healthz`; site health stays `/healthz`. No content/database
-migration is required. Ship both application images and Caddy/Compose together.
+migration is required. Ship both application images and Compose together.
 Keep exact Origin validation host-only and __Host session cookies at Path=/.
 
 ## 4. Validation & Error Matrix
@@ -124,7 +123,7 @@ Keep exact Origin validation host-only and __Host session cookies at Path=/.
 
 ## 6. Tests Required
 
-Render prod/dev Compose, validate Caddy/no-store/dependency mounts. Run both image
+Render prod/dev Compose, validate loopback ports, application caching and dependency mounts. Run both image
 smokes and inspect metadata/history/layers. Prove restricted DB startup and denied
 legacy SELECT. Backup checks prove missing-input refusal and source preservation.
 CMS smoke also checks CJK font selection, Latin/Chinese glyph pixels, license texts

@@ -13,7 +13,7 @@ case "$command" in
     compose_command=
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        ps | run | up | exec)
+        ps | run | up)
           compose_command=$1
           shift
           break
@@ -46,9 +46,6 @@ case "$command" in
           exit 1
         fi
         printf '%s' "$SITE_IMAGE" >"$MOCK_STATE_DIR/running-image"
-        ;;
-      exec)
-        printf '%s\n' "caddy-reload $SITE_IMAGE" >>"$log"
         ;;
       *)
         echo "Unexpected docker compose invocation" >&2

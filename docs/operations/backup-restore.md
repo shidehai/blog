@@ -30,9 +30,9 @@ FROM pg_tables WHERE schemaname='author_cms'
 ALTER SCHEMA author_cms OWNER TO blog_cms;
 ```
 
-Do not use broad REASSIGN OWNED across legacy tables. Ensure the media tree is writable/readable by the node UID/GID 1000. With the recorded compatible CMS image, verify migration checksums, login/reset, latest drafts and history, taxonomy, actual images and published addresses. Start site and Caddy, then check public pages and draft/private denials. Only the custom CMS checksum-validated migrations apply to a restored database.
+Do not use broad REASSIGN OWNED across legacy tables. Ensure the media tree is writable/readable by the node UID/GID 1000. With the recorded compatible CMS image, verify migration checksums, login/reset, latest drafts and history, taxonomy, actual images and published addresses. Start site, then check public pages and draft/private denials. Only the custom CMS checksum-validated migrations apply to a restored database.
 
-Record snapshot time, start/end, RPO/RTO, role/ownership changes, media checksums and URL samples. Targets remain at most 24 hours of lost changes and four hours recovery under ordinary network/DNS conditions. TLS certificates/code images can be regenerated; recovery secrets come from the password manager.
+Record snapshot time, start/end, RPO/RTO, role/ownership changes, media checksums and URL samples. Targets remain at most 24 hours of lost changes and four hours recovery under ordinary network/DNS conditions. Application images can be rebuilt from their recorded revisions; recovery secrets come from the password manager.
 
 ## Portable content and media bundle
 

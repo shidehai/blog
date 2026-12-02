@@ -27,16 +27,13 @@ find "$repository_root/tests/ops" -maxdepth 1 -type f -name '*.sh' -print 2>/dev
 mkdir -p \
   "$work/data/postgres" \
   "$work/data/cms/media" \
-  "$work/data/caddy/data" \
-  "$work/data/caddy/config" \
-  "$work/data/caddy/logs" \
   "$work/data/backup-staging"
 
+export SITE_DOMAIN=blog.example.test
 env_file=$work/compose.env
 cat >"$env_file" <<EOF
 COMPOSE_PROJECT_NAME=personal-journal-validation
-SITE_DOMAIN=blog.example.test
-ACME_EMAIL=owner@example.test
+SITE_DOMAIN=$SITE_DOMAIN
 SITE_IMAGE=ghcr.io/example/personal-journal@sha256:0000000000000000000000000000000000000000000000000000000000000000
 CMS_IMAGE=ghcr.io/example/personal-journal-cms@sha256:0000000000000000000000000000000000000000000000000000000000000000
 CMS_READ_TOKEN=fixture-cms-reader-token-at-least-32-characters
@@ -73,7 +70,6 @@ docker compose \
   --env-file "$env_file" \
   -f "$compose_file" \
   -f "$local_file" \
-  --profile production \
   --profile backup \
   --profile restore \
   --profile maintenance \
@@ -87,14 +83,6 @@ docker compose \
   --profile maintenance \
   config --format json |
   node "$script_dir/validate-compose.mjs" --standalone
-
-proxy_image=$(sh "$script_dir/test-infra-image.sh" caddy)
-docker run --rm \
-  --env ACME_EMAIL=owner@example.test \
-  --env SITE_DOMAIN=blog.example.test \
-  --volume "$repository_root/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  "$proxy_image" \
-  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
 if [ "${OPS_BUILD_IMAGES:-0}" = 1 ]; then
   docker build \

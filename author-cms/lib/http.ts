@@ -18,12 +18,10 @@ import {
 } from "./auth";
 import { CmsError } from "./errors";
 import { getStore } from "./store";
-import {
-  MAX_IMAGE_BYTES,
-  persistImage,
-  readVerifiedMedia,
-} from "./media-files";
+import { persistImage, readVerifiedMedia } from "./media-files";
 import { readEnvironment } from "./env";
+// Entire multipart request, including framing; persistImage checks the file itself.
+const MAX_UPLOAD_BODY_BYTES = 21_000_000;
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -205,7 +203,7 @@ export async function handleApi(
         return json(await getStore().media());
       if (!rawId && request.method === "POST") {
         checkOrigin(request);
-        const bytes = await limitedBody(request, MAX_IMAGE_BYTES + 64 * 1024);
+        const bytes = await limitedBody(request, MAX_UPLOAD_BODY_BYTES);
         const form = await new Response(new Uint8Array(bytes), {
           headers: {
             "Content-Type": request.headers.get("content-type") ?? "",

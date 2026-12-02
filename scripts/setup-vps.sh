@@ -16,7 +16,7 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 usage() {
   echo "首次部署：sh scripts/setup-vps.sh [--import 内容包目录]"
   echo "可选：--env-file FILE --data-dir DIR --compose-override FILE --skip-build"
-  echo "非交互输入：SITE_DOMAIN、ACME_EMAIL；后台固定使用 /admin。不会读取密码环境变量。"
+  echo "非交互输入：SITE_DOMAIN；后台固定使用 /admin。不会读取密码环境变量。"
 }
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -78,15 +78,12 @@ random_secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 release=$(git rev-parse --short=12 HEAD)
 if [ ! -e "$env_file" ]; then
   site_domain=${SITE_DOMAIN:-}
-  acme_email=${ACME_EMAIL:-}
   if [ -z "$site_domain" ]; then printf '博客域名（不带 https://）：'; IFS= read -r site_domain; fi
-  if [ -z "$acme_email" ]; then printf 'HTTPS 证书联系邮箱：'; IFS= read -r acme_email; fi
   for domain in "$site_domain"; do
     [ "${#domain}" -le 253 ] && printf '%s\n' "$domain" | LC_ALL=C grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$' ||
       fail "域名格式无效；只填写完整域名，不含协议、端口或路径。"
     case "$domain" in blog.example.com|cms.example.com) fail "请填写自己的真实域名。" ;; esac
   done
-  printf '%s\n' "$acme_email" | LC_ALL=C grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' || fail "邮箱格式无效。"
   project_name=${COMPOSE_PROJECT_NAME:-blog}
   printf '%s\n' "$project_name" | LC_ALL=C grep -Eq '^[a-z0-9][a-z0-9_-]*$' || fail "Compose 项目名无效。"
   case "$data_root" in /*) ;; *) fail "数据目录需要绝对路径。" ;; esac
@@ -106,7 +103,6 @@ if [ ! -e "$env_file" ]; then
 BLOG_SETUP_VERSION=1
 COMPOSE_PROJECT_NAME=$project_name
 SITE_DOMAIN=$site_domain
-ACME_EMAIL=$acme_email
 SITE_IMAGE=${SITE_IMAGE:-blog-site:$release}
 CMS_IMAGE=${CMS_IMAGE:-blog-cms:$release}
 BLOG_DATA_ROOT=$data_root
@@ -129,7 +125,7 @@ fi
 chmod 0600 "$env_file"
 # The saved configuration is authoritative on retries, even if the caller's shell
 # still exports values from another checkout. Build-only image names are scoped below.
-unset COMPOSE_PROJECT_NAME COMPOSE_PROFILES SITE_DOMAIN CMS_DOMAIN ACME_EMAIL SITE_IMAGE CMS_IMAGE
+unset COMPOSE_PROJECT_NAME COMPOSE_PROFILES SITE_DOMAIN CMS_DOMAIN SITE_IMAGE CMS_IMAGE
 unset BLOG_DATA_ROOT POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD CMS_DB_PASSWORD CMS_DATABASE_URL CMS_READ_TOKEN
 unset RESTIC_REPOSITORY RESTIC_PASSWORD BACKUP_HOST BACKUP_TAG BACKUP_MAX_AGE_SECONDS BLOG_CAPACITY_MAX_PERCENT
 data_root=$(read_setting BLOG_DATA_ROOT)
@@ -140,7 +136,6 @@ install -d -m 0755 "$data_root"
 install -d -m 0700 "$data_root/bootstrap"
 install -d -m 0700 "$data_root/cms/media" "$data_root/backup-staging"
 chown 1000:1000 "$data_root/cms/media" "$data_root/backup-staging"
-install -d -m 0700 "$data_root/caddy/data" "$data_root/caddy/config" "$data_root/caddy/logs"
 dc() {
   if [ -n "$compose_override" ]; then
     docker compose --env-file "$env_file" -f "$repository_root/docker-compose.yml" -f "$compose_override" "$@"
@@ -150,9 +145,8 @@ dc() {
 }
 dc config --quiet
 if [ "$skip_build" = 0 ]; then
-  echo "正在依次构建数据库、Caddy、后台和博客镜像……"
+  echo "正在依次构建数据库、后台和博客镜像……"
   dc build postgres
-  dc build caddy
   SITE_IMAGE=blog-site:$release CMS_IMAGE=blog-cms:$release dc build cms
   SITE_IMAGE=blog-site:$release CMS_IMAGE=blog-cms:$release dc build site
   site_image=blog-site:$release
@@ -204,6 +198,6 @@ case "$owner_exists" in
   *) fail "无法确认所有者状态，已停止。" ;;
 esac
 dc up -d --wait --wait-timeout 180
-printf '\n服务已启动。博客：https://%s\n后台：https://%s/admin\n' "$site_domain" "$site_domain"
+printf '\n本机健康检查：http://127.0.0.1:4321/healthz 和 http://127.0.0.1:4322/admin/healthz\n公开博客：https://%s\n后台：https://%s/admin\n' "$site_domain" "$site_domain"
 echo "请访问博客和 /admin 确认 HTTPS，并配置异机备份。日常管理使用 docker compose up -d / ps / logs / down。"
 if [ "$env_file" != "$repository_root/.env" ]; then printf '本次使用自定义配置：%s；日常命令需保留 --env-file 参数。\n' "$env_file"; fi

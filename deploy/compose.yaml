@@ -5,55 +5,8 @@ x-logging: &default-logging
     max-size: 10m
 
 services:
-  caddy:
-    build:
-      context: ..
-      dockerfile: deploy/infra.Dockerfile
-      target: caddy
-      args: [GOPROXY]
-    restart: unless-stopped
-    depends_on:
-      site:
-        condition: service_healthy
-      cms:
-        condition: service_healthy
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
-      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - type: bind
-        source: ./Caddyfile
-        target: /etc/caddy/Caddyfile
-        read_only: true
-      - type: bind
-        source: ${BLOG_DATA_ROOT:-../.data}/caddy/data
-        target: /data
-      - type: bind
-        source: ${BLOG_DATA_ROOT:-../.data}/caddy/config
-        target: /config
-      - type: bind
-        source: ${BLOG_DATA_ROOT:-../.data}/caddy/logs
-        target: /var/log/caddy
-    networks: [web]
-    read_only: true
-    tmpfs: [/tmp]
-    security_opt: [no-new-privileges:true]
-    logging: *default-logging
-    mem_limit: 256m
-    cpus: 0.5
-    pids_limit: 128
-    healthcheck:
-      test:
-        ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:2019/config/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
   site:
+    ports: ["127.0.0.1:4321:4321"]
     environment:
       CONTENT_SOURCE: cms
       SITE_URL: https://${SITE_DOMAIN:?Set SITE_DOMAIN}
@@ -85,6 +38,7 @@ services:
       retries: 3
 
   cms:
+    ports: ["127.0.0.1:4322:4322"]
     image: ${CMS_IMAGE:?Set CMS_IMAGE to an immutable digest}
     restart: unless-stopped
     init: true

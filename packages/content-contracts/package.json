@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./http-headers": "./src/http-headers.ts",
     "./paths": "./src/paths.ts"
   },
   "dependencies": {

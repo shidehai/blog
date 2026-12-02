@@ -5,6 +5,7 @@ import process from "node:process";
  * @property {number | string} [published]
  * @property {number | string} [target]
  * @property {string} [host_ip]
+ * @property {string} [protocol]
  */
 
 /**
@@ -15,7 +16,6 @@ import process from "node:process";
  * @property {Record<string, string>} [environment]
  * @property {ComposePort[]} [ports]
  * @property {Record<string, unknown>} [networks]
- * @property {string[]} [profiles]
  * @property {{context?: string, target?: string, dockerfile?: string}} [build]
  * @property {{target: string, read_only?: boolean}[]} [volumes]
  */
@@ -52,7 +52,6 @@ function requireService(name) {
   return service;
 }
 
-const caddy = requireService("caddy");
 const site = requireService("site");
 const cms = requireService("cms");
 const postgres = requireService("postgres");
@@ -60,47 +59,26 @@ const backup = requireService("backup");
 const restore = requireService("restore");
 const resticMaintenance = requireService("restic-maintenance");
 
-const caddyPorts = caddy.ports ?? [];
-const published = caddyPorts
-  .map((/** @type {ComposePort} */ port) => Number(port.published))
-  .sort((left, right) => left - right);
-assert(
-  published.length === 3 &&
-    published[0] === 80 &&
-    published[1] === 443 &&
-    published[2] === 443,
-  "Caddy must be the only service publishing 80/443 TCP and 443 UDP",
-);
-if (local) {
-  assert(
-    (caddy.profiles ?? []).includes("production"),
-    "local Caddy must remain opt-in",
-  );
-}
-const localPorts = new Map([
+const loopbackPorts = new Map([
   ["site", [4321, 4321]],
   ["cms", [4322, 4322]],
-  ["postgres", [55433, 5432]],
 ]);
+if (local) loopbackPorts.set("postgres", [55433, 5432]);
 for (const [name, service] of Object.entries(services)) {
-  const expected = local ? localPorts.get(name) : undefined;
+  const expected = loopbackPorts.get(name);
   if (expected) {
     const ports = service.ports ?? [];
     assert(
       ports.length === 1 &&
         ports[0]?.host_ip === "127.0.0.1" &&
+        ports[0]?.protocol === "tcp" &&
         Number(ports[0]?.published) === expected[0] &&
         Number(ports[0]?.target) === expected[1],
       `${name} local port must bind only the intended loopback address`,
     );
     continue;
   }
-  if (name !== "caddy") {
-    assert(
-      (service.ports ?? []).length === 0,
-      `${name} must not publish a port`,
-    );
-  }
+  assert((service.ports ?? []).length === 0, `${name} must not publish a port`);
 }
 
 assert(site.read_only === true, "site must use a read-only root");
@@ -114,11 +92,13 @@ const imagePattern =
     : /^ghcr\.io\/[a-z0-9./_-]+@sha256:[0-9a-f]{64}$/;
 assert(imagePattern.test(site.image ?? ""), "site image must be immutable");
 const siteEnvironment = site.environment ?? {};
+const origin = new URL(siteEnvironment.SITE_URL ?? "");
 assert(
-  siteEnvironment.SITE_URL ===
+  siteEnvironment.SITE_URL === origin.origin &&
     (local
-      ? "http://localhost:4321"
-      : `https://${caddy.environment?.SITE_DOMAIN}`),
+      ? origin.origin === "http://localhost:4321"
+      : origin.protocol === "https:" &&
+        (!process.env.SITE_DOMAIN || origin.host === process.env.SITE_DOMAIN)),
   "site metadata must use the configured public origin",
 );
 assert(
@@ -162,10 +142,6 @@ assert(
   "CMS uses the same public origin under /admin; local apps retain loopback ports",
 );
 assert(
-  !Object.hasOwn(caddy.environment ?? {}, "CMS_DOMAIN"),
-  "production proxy needs only SITE_DOMAIN",
-);
-assert(
   Object.hasOwn(cms.environment ?? {}, "DATABASE_URL"),
   "CMS owns database connection",
 );
@@ -189,7 +165,6 @@ if (standalone) {
   );
 }
 for (const [target, group] of Object.entries({
-  caddy: [caddy],
   postgres: [postgres],
   backup: [backup, restore, resticMaintenance],
 })) {

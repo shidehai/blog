@@ -1,7 +1,4 @@
 services:
-  caddy:
-    profiles: [production]
-
   site:
     image: personal-knowledge-journal:dev
     build:
@@ -24,8 +21,6 @@ services:
       SITE_URL: http://localhost:4321
       CMS_INTERNAL_URL: http://cms:4322
       CMS_READ_TOKEN: ${CMS_READ_TOKEN:?Set CMS_READ_TOKEN}
-    ports:
-      - "127.0.0.1:4321:4321"
     volumes:
       - type: bind
         source: ..
@@ -45,7 +40,6 @@ services:
       CMS_ORIGIN: http://localhost:4322
       CMS_SITE_ORIGIN: http://localhost:4321
       CMS_MEDIA_ROOT: /data/cms-media
-    ports: ["127.0.0.1:4322:4322"]
     volumes:
       - type: bind
         source: ..

@@ -21,13 +21,12 @@
 
 ## 部署到 VPS
 
-以下步骤适用于 Debian 12、x86_64，在 VPS 的 root 终端执行。应用、数据库和 HTTPS 入口由 Docker Compose 管理，VPS 无需单独安装 Node.js、pnpm 或 PostgreSQL。
+以下步骤适用于 Debian 12、x86_64，在 VPS 的 root 终端执行。博客、后台和数据库由 Docker Compose 管理，VPS 无需单独安装 Node.js、pnpm 或 PostgreSQL。
 
 ### 1. 准备服务器和域名
 
 - 安装 Git、Docker Engine 和 Docker Compose 插件。Compose 需要 **v2.20.0 或更高版本**，使用 `docker compose` 命令。
-- 将域名的 A 记录指向 VPS 公网 IP；有可用的公网 IPv6 时再添加 AAAA 记录。
-- 放行 TCP **80、443**，确认端口没有被其他网站占用，并保留 SSH 访问。
+- 准备一个公开域名。项目只在 VPS 回环地址提供 HTTP：博客 `127.0.0.1:4321`，后台 `127.0.0.1:4322/admin`；公网 HTTPS 入口由你管理。
 
 Docker 安装方式见 [Docker 官方 Debian 安装说明](https://docs.docker.com/engine/install/debian/)。第一次构建需要下载依赖，建议预留至少 10 GiB 磁盘；约 3 GiB 内存的主机建议准备约 2 GiB swap。
 
@@ -43,12 +42,9 @@ cd /opt/blog
 sh scripts/setup-vps.sh
 ```
 
-按提示填写两项：
+按提示填写博客域名（例如 `example.com`），不带协议、端口或 `/admin`。应用用它生成文章链接并校验后台登录来源。
 
-1. **博客域名**，例如 `example.com`，只填域名，不带协议、端口或 `/admin`。
-2. **证书联系邮箱**，用于 HTTPS 证书申请。
-
-脚本会生成私有 `.env` 和随机凭据，构建博客与后台镜像，初始化数据库及唯一所有者，然后启动服务。让脚本创建 `.env`，无需提前复制或填写环境模板。Caddy 负责申请和续期 HTTPS 证书，后台自动使用同域名的 `/admin`。
+脚本会生成私有 `.env` 和随机凭据，构建镜像，初始化数据库及唯一所有者，然后启动服务。可在 VPS 上分别检查 `http://127.0.0.1:4321/healthz` 和 `http://127.0.0.1:4322/admin/healthz`。
 
 如果初始化中断，解决报错后重新执行同一命令；脚本会保留已有密码、会话和内容。
 
@@ -102,7 +98,7 @@ docker compose up -d
 docker compose ps
 
 # 查看最近日志
-docker compose logs --tail=100 cms site caddy
+docker compose logs --tail=100 cms site
 
 # 停止并移除容器，保留持久数据
 docker compose down
@@ -119,7 +115,6 @@ docker compose down
 | `/opt/blog/.env`            | 私有运行配置、数据库凭据和读取令牌   |
 | `/srv/blog/data/postgres/`  | 文章、草稿、历史、站点资料和认证数据 |
 | `/srv/blog/data/cms/media/` | 上传图片与原文件                     |
-| `/srv/blog/data/caddy/`     | HTTPS 证书、配置和访问日志           |
 | `/srv/blog/data/bootstrap/` | 初始密码与初始化记录                 |
 
 推送 GitHub 只保存代码。恢复博客需要数据库和媒体的备份；上述私有配置、密码和内容包应保存在受保护的位置。
@@ -141,7 +136,7 @@ CONTENT_SOURCE=fixture pnpm dev
 
 打开 `http://localhost:4321`。此模式使用示例内容，适合调整页面和样式，不需要数据库。
 
-开发完整写作后台时，按[后台初始化说明](author-cms/README.md#本机初始化)准备 PostgreSQL、环境配置和所有者，再运行 `pnpm cms:dev`。本机后台地址为 `http://localhost:4322/admin`。源码开发使用两个端口，VPS 部署由 Caddy 合并到同一个域名。
+开发完整写作后台时，按[后台初始化说明](author-cms/README.md#本机初始化)准备 PostgreSQL、环境配置和所有者，再运行 `pnpm cms:dev`。本机后台地址为 `http://localhost:4322/admin`。VPS 也使用这两个本机端口。
 
 `pnpm local:up` 等本机容器命令用于已完成私有配置和数据初始化的工作区，操作见[本地使用](docs/operations/local-cms.md)。启动源码服务前，先停止占用相同端口的容器。
 
@@ -157,7 +152,7 @@ pnpm verify
 
 ## 项目结构
 
-公开博客与后台使用 Next.js，实时内容存储在 PostgreSQL 17，HTTPS 入口使用 Caddy。
+公开博客与后台使用 Next.js，实时内容存储在 PostgreSQL 17。
 
 | 目录                          | 职责                                     |
 | ----------------------------- | ---------------------------------------- |
@@ -165,7 +160,7 @@ pnpm verify
 | `author-cms/`                 | 单作者后台、认证、草稿、发布、媒体和历史 |
 | `packages/content-contracts/` | 博客与后台共用的内容契约                 |
 | `packages/markdown/`          | 共用的 Markdown 渲染与正文样式           |
-| `deploy/`                     | Docker Compose、Caddy 和容器配置         |
+| `deploy/`                     | Docker Compose 和容器配置                |
 | `scripts/`、`ops/`            | 初始化、检查、备份、恢复和部署工具       |
 
 ## 文档导航

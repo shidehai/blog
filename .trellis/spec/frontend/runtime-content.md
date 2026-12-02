@@ -16,8 +16,7 @@ in an already-built site.
 ## 3. Contracts
 
 Fetch with no-store and timeout. React cache deduplicates within one request/render
-only: no module Promise, cross-request catalog or static slug restriction. Dynamic
-content and Caddy no-store exclude /_next/static fingerprinted assets.
+only: no module Promise, cross-request catalog or static slug restriction. Both apps send no-store for mutable content and leave fingerprinted /_next/static assets immutable.
 
 On navigation/history/pageshow/focus, validate generation. Changed generation
 reloads the document. Soft router.refresh can retain a Next not-found boundary

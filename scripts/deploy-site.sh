@@ -110,12 +110,6 @@ check_candidate_routes() {
   done
 }
 
-reload_caddy() {
-  image=$1
-  compose_with_image "$image" exec -T caddy \
-    caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-}
-
 run_external_smoke() {
   "$http_smoke_script" "$DEPLOY_SMOKE_URL" /healthz /
 }
@@ -133,10 +127,6 @@ rollback_to_prior() {
     return 1
   fi
   atomic_write "$image_env_file" "SITE_IMAGE=$prior_image"
-  if ! reload_caddy "$prior_image"; then
-    log "rollback=failed stage=caddy_reload" >&2
-    return 1
-  fi
   if ! run_external_smoke; then
     log "rollback=failed stage=external_smoke" >&2
     return 1
@@ -172,7 +162,7 @@ reconcile_pending_deploy() {
     recovered_image=$pending_target
     prior_image=$pending_prior
     traffic_switched=1
-    reload_caddy "$recovered_image"
+
     run_external_smoke
     atomic_write "$previous_image_file" "$prior_image"
     atomic_write "$image_env_file" "SITE_IMAGE=$recovered_image"
@@ -187,7 +177,7 @@ reconcile_pending_deploy() {
 
   if [ "$prior_image" = "$pending_prior" ]; then
     log "recovery=pending_prior image=$pending_prior"
-    reload_caddy "$pending_prior"
+
     run_external_smoke
     atomic_write "$previous_image_file" "$pending_prior"
     atomic_write "$image_env_file" "SITE_IMAGE=$pending_prior"
@@ -346,7 +336,7 @@ compose_with_image "$target_image" up \
   --wait \
   --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" \
   site
-reload_caddy "$target_image"
+
 run_external_smoke
 
 atomic_write "$image_env_file" "SITE_IMAGE=$target_image"

@@ -1,7 +1,7 @@
 # Logging Guidelines
 
 Use concise bounded diagnostics without adding a logging dependency. Docker uses
-bounded json-file logs; Caddy retains JSON access logs.
+bounded json-file logs for each service.
 
 Log lifecycle, operation/status, counts/checksums and safe IDs. Record build/PIDs
 in isolated runtime evidence to prove no rebuild/restart. Migration reports are

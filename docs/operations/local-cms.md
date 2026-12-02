@@ -25,7 +25,7 @@ pnpm local:down
 
 ## 内容备份
 
-2026-10-15 的 `/admin` 改动已同步到本机应用镜像。更新前冻结写入并完整备份，更新后逐项核对内容、修订、实际图片及原文件一致，所有者与原有会话保留。本轮备份指针是 `.data/local-cms/admin-path-backup-path.txt`。源码/本地直连后台为 `http://localhost:4322/admin`；VPS 的 Caddy 入口为博客同域名的 `/admin`。
+2026-10-15 的 `/admin` 改动已同步到本机应用镜像。更新前冻结写入并完整备份，更新后逐项核对内容、修订、实际图片及原文件一致，所有者与原有会话保留。本轮备份指针是 `.data/local-cms/admin-path-backup-path.txt`。源码/本地直连后台为 `http://localhost:4322/admin`；VPS 的公开后台地址为博客同域名的 `/admin`。
 
 先创建一个全新的私有导出目录，再通过已运行的 CMS 容器导出完整内容与实际媒体：
 
@@ -51,4 +51,4 @@ pnpm dev
 
 CLI 需显式加载 `author-cms/.env.local`；Next 开发服务会读取各自应用目录的配置。测试继续使用独立的本机 `_test` 数据库，避免修改日常内容。
 
-上线回归另选独立测试库与 4341/4342 端口，不能复用日常库或其他预览库。`pnpm test:runtime --site-port 4341 --cms-port 4342 --proxy-port 4340 --browser` 前需设置专用 `CMS_TEST_DATABASE_URL`；Linux 使用 `xvfb-run --auto-servernum` 包裹该命令，并提前安装 Playwright Chromium。测试会重置所选 `_test` 库的 author_cms schema，端口占用会在重置前拒绝。详见[前台验证说明](../../frontend-v2/README.md)。
+上线回归另选独立测试库与 4341/4342 端口，不能复用日常库或其他预览库。`pnpm test:runtime --site-port 4341 --cms-port 4342 --browser` 前需设置专用 `CMS_TEST_DATABASE_URL`；Linux 使用 `xvfb-run --auto-servernum` 包裹该命令，并提前安装 Playwright Chromium。测试会重置所选 `_test` 库的 author_cms schema，端口占用会在重置前拒绝。详见[前台验证说明](../../frontend-v2/README.md)。

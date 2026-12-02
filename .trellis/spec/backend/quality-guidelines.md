@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-API/DB/contracts, Docker/Compose/Caddy, backup or migration changes. Main AI
+API/DB/contracts, Docker/Compose, backup or migration changes. Main AI
 conversation only, all execution serial.
 
 ## 2. Signatures
@@ -58,7 +58,7 @@ Reconciliation gaps block declaring lossless cutover despite successful builds.
 ## 6. Tests Required
 
 Run the applicable commands above. Publication/storage need DB+production runtime;
-cache/navigation need browser checks; infra needs proxy/backup checks. Root gate covers only active CMS, fixture, Markdown and operations behavior;
+cache/navigation need browser checks; infra needs loopback-port/backup checks. Root gate covers only active CMS, fixture, Markdown and operations behavior;
 retired seed/launch tests are removed. Backup regressions prove CMS-only format 2
 round-trip with originals, format 1 compatibility, missing media/unknown format
 refusal and preservation of nonempty targets. Deployment requires final frozen-source reconciliation.
