@@ -88,16 +88,17 @@ docker compose \
   config --format json |
   node "$script_dir/validate-compose.mjs" --standalone
 
+proxy_image=$(sh "$script_dir/test-infra-image.sh" caddy)
 docker run --rm \
   --env ACME_EMAIL=owner@example.test \
   --env SITE_DOMAIN=blog.example.test \
   --volume "$repository_root/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  caddy:2.10.2-alpine \
+  "$proxy_image" \
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
 if [ "${OPS_BUILD_IMAGES:-0}" = 1 ]; then
   docker build \
-    --file "$repository_root/deploy/backup.Dockerfile" \
+    --build-arg GOPROXY --target backup --file "$repository_root/deploy/infra.Dockerfile" \
     --tag personal-journal-ops:validation \
     "$repository_root"
 fi

@@ -71,7 +71,7 @@ do not exclude app-local runtime secrets. Before both image builds, verify the
 actual COPY context omits root and app .env.local, .data and private backup roots.
 Image/license scans must not rely solely on a synthetic secret marker.
 
-Node 24.22.0/alpine3.23 is the patched application base. Build/development retain
+Node 24.23.0/alpine3.23 is the patched application base. Build/development retain
 package managers; runtime-base removes npm/Corepack/Yarn because both applications
 and their management CLIs execute node directly. Do not copy global toolchains
 back into runtime images. Verify the final overlay with the actual image scanner.

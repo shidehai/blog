@@ -150,7 +150,9 @@ dc() {
 }
 dc config --quiet
 if [ "$skip_build" = 0 ]; then
-  echo "正在依次构建后台和博客镜像……"
+  echo "正在依次构建数据库、Caddy、后台和博客镜像……"
+  dc build postgres
+  dc build caddy
   SITE_IMAGE=blog-site:$release CMS_IMAGE=blog-cms:$release dc build cms
   SITE_IMAGE=blog-site:$release CMS_IMAGE=blog-cms:$release dc build site
   site_image=blog-site:$release

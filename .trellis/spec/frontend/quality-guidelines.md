@@ -56,5 +56,5 @@ checks read a self-contained CMS test fixture, never a retired seed directory.
 
 Public Inter/JetBrains Mono compile from locked Fontsource OFL packages through
 next/font/local. Builds must not fetch Google Fonts. Retain font/native notices.
-Both image smokes verify actual patched Next/Sharp versions and shipping assets;
-CI quality and publish both enforce Trivy HIGH/CRITICAL without ignore/bypass.
+Both image smokes verify actual patched Next/Sharp versions and shipping assets.
+Before deployment, scan both release images with Trivy and block on HIGH/CRITICAL findings, including unfixed ones.

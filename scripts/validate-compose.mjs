@@ -16,7 +16,7 @@ import process from "node:process";
  * @property {ComposePort[]} [ports]
  * @property {Record<string, unknown>} [networks]
  * @property {string[]} [profiles]
- * @property {{context?: string, target?: string}} [build]
+ * @property {{context?: string, target?: string, dockerfile?: string}} [build]
  * @property {{target: string, read_only?: boolean}[]} [volumes]
  */
 
@@ -188,14 +188,20 @@ if (standalone) {
     "new standalone databases initialize a restricted schema owner",
   );
 }
-assert(
-  postgres.image === "postgres:17.9-alpine",
-  "PostgreSQL image must remain pinned to 17.9-alpine",
-);
-assert(
-  caddy.image === "caddy:2.10.2-alpine",
-  "Caddy image must remain pinned to 2.10.2-alpine",
-);
+for (const [target, group] of Object.entries({
+  caddy: [caddy],
+  postgres: [postgres],
+  backup: [backup, restore, resticMaintenance],
+})) {
+  assert(
+    group.every(
+      (service) =>
+        service.build?.dockerfile === "deploy/infra.Dockerfile" &&
+        service.build.target === target,
+    ),
+    `production must build the patched ${target} target`,
+  );
+}
 
 assert(
   Object.keys(postgres.networks ?? {}).length === (local ? 2 : 1) &&

@@ -1,4 +1,5 @@
-FROM node:24.22.0-alpine3.23 AS base
+FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS base
+RUN apk add --no-cache --upgrade 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 
 # Runtime applications use node directly; package managers belong to build stages.
 FROM base AS runtime-base

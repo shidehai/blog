@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-API/DB/contracts, Docker/Compose/Caddy/CI, backup or migration changes. Main AI
+API/DB/contracts, Docker/Compose/Caddy, backup or migration changes. Main AI
 conversation only, all execution serial.
 
 ## 2. Signatures
@@ -29,8 +29,8 @@ read-only evidence. CMS image smoke removes only its own temporary containers.
 Images build without secrets/content services; run read-only/non-root. Image
 smokes also assert bundled license/copyright and native-library notices exist. CMS smoke
 provisions restricted role, exercises Sharp/auth/publish/CLIs and denies legacy
-sentinel reads. Secret scans inspect config/history/layers; CI additionally audits
-dependencies and images. No marker scan alone proves build-time secret consumption.
+sentinel reads. Secret scans inspect config/history/layers. Before deployment,
+audit production dependencies and scan both release images. No marker scan alone proves build-time secret consumption.
 
 Runtime checks verify never-built formerly-404 slug, list/category/series/search,
 draft isolation/update/archive/media, writing 308, outage 503, unchanged build/PIDs.

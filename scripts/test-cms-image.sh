@@ -19,13 +19,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap cleanup EXIT
 
+database_image=$(sh "$script_dir/test-infra-image.sh" postgres)
 docker network create --internal "$network" >/dev/null
 docker run --detach --name "$database" --network "$network" --network-alias database \
   --env POSTGRES_PASSWORD=isolated-image-database-password \
   --env CMS_DB_PASSWORD=isolated-image-owner-database-password \
   --env POSTGRES_DB=cms_image_test --tmpfs /var/lib/postgresql/data \
   --volume "$script_dir/../deploy/init-cms-role.sh:/docker-entrypoint-initdb.d/10-author-cms.sh:ro" \
-  postgres:17.9-alpine >/dev/null
+  "$database_image" >/dev/null
 deadline=$(($(date +%s) + 60))
 until docker exec "$database" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do
   [ "$(date +%s)" -lt "$deadline" ] || { echo "Isolated PostgreSQL startup failed" >&2; exit 1; }
@@ -59,13 +60,13 @@ import {existsSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 const notices=await readFile('/app/THIRD_PARTY_NOTICES.txt','utf8');
-assert.equal(process.version,'v24.22.0');
+assert.equal(process.version,'v24.23.0');
 for(const directory of ['/usr/local/lib/node_modules/npm','/usr/local/lib/node_modules/corepack','/opt/yarn-v1.22.22']) assert.equal(existsSync(directory),false);
 assert.match(notices,/Permission is hereby granted/);assert.match(notices,/LGPLv3/);
 assert.match(notices,/SIL OPEN FONT LICENSE Version 1.1/);assert.match(notices,/Runtime Noto CJK font copyright/);assert.match(notices,/Adobe/);
 const {createRequire}=await import('node:module');const require=createRequire(`${process.cwd()}/author-cms/scripts/manage.mjs`);
 const sharp=require('sharp');
-assert.equal(require('next/package.json').version,'15.5.28');
+assert.equal(require('next/package.json').version,'15.5.29');
 assert.equal(sharp.versions.sharp,'0.35.5');
 assert.equal(sharp.versions.vips,'8.18.7');
 assert.match(execFileSync('fc-match',['--format=%{family}','sans-serif:lang=zh-cn'],{encoding:'utf8'}),/Noto Sans CJK/);

@@ -1,12 +1,12 @@
 # Dependency inventory
 
-Recorded 2026-10-15 from installed package.json metadata and the checked pnpm-lock.yaml. Versions below are the resolved versions.
+Updated 2026-11-24 from installed package.json metadata and the checked pnpm-lock.yaml. Versions below are the resolved versions.
 
 | Dependency | Resolved version | Declared license |
 | --- | --- | --- |
-| `next` | 15.5.28 | MIT |
+| `next` | 15.5.29 | MIT |
 | `react` | 19.2.8 | MIT |
-| `zod` | 4.4.3 | MIT |
+| `zod` | 4.6.6 | MIT |
 | `pg` | 8.23.1 | MIT |
 | `drizzle-orm` | 0.45.4 | Apache-2.0 |
 | `sharp` | 0.35.5 | Apache-2.0 |
@@ -53,9 +53,7 @@ to the image notices. The image smoke verifies both notices and glyph rendering.
 The runtime font package adds about 88 MiB; this is required for the migration's
 SVG display copies. Browser uploads still accept the documented raster formats.
 
-The application runtime base is Node 24.22.0 on Alpine 3.23. The 2026-10-15
-container scan found OpenSSL and bundled global npm-toolchain advisories in the
-previous base. The replacement carries libcrypto3/libssl3 3.5.8-r0; runtime stages
-remove npm, Corepack and Yarn, while build/development stages keep package managers.
-Both runtime smokes verify the Node patch and absence of those toolchain trees;
-the final actual images must also pass the current Trivy HIGH/CRITICAL gate.
+The application base is pinned to Node 24.23.0 on Alpine 3.23 by OCI digest.
+OpenSSL's libcrypto3 and libssl3 must be at least 3.5.10-r0. Runtime stages
+remove npm, Corepack and Yarn; build/development stages keep the package managers.
+Both image smokes check the Node patch and the final images are scanned by ID.

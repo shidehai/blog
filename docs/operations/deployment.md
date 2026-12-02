@@ -1,6 +1,6 @@
 # Site and CMS deployment
 
-Production runs Caddy, site, cms and PostgreSQL. Content publishing updates the CMS transaction directly. CI builds code images without CMS/database credentials; manual workflow dispatch pushes both immutable images. The forced SSH key still replaces only site. CMS, schema, Compose, Caddy and host changes require an owner-run maintenance release from a reviewed commit.
+Production runs Caddy, site, cms and PostgreSQL. Publishing content commits a CMS transaction. For a code release, build the site and CMS images from a reviewed commit. Neither build needs CMS or database credentials.
 
 One hostname serves the public blog at `/` and the CMS at `/admin`. Set only SITE_DOMAIN; no CMS_DOMAIN or subdomain DNS record is required. Next.js builds the CMS with `/admin` as its fixed basePath. Caddy forwards `/admin` and `/admin/*` to CMS without stripping the prefix, and sends all other paths to site. Both applications must be upgraded together for this path change; no database/content migration is needed. CMS_ORIGIN and CMS_INTERNAL_URL remain root origins without `/admin`: clients add the shared prefix to HTTP paths. The host-only Secure cookie retains Path=/ and exact Origin checks.
 
@@ -24,6 +24,7 @@ Create postgres, cms/media, backup-staging and caddy data/config/logs under BLOG
 
 ```sh
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml config --quiet
+docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml build postgres caddy
 docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d postgres
 ```
 
@@ -39,15 +40,15 @@ docker compose --env-file /etc/blog/production.env -f deploy/compose.yaml up -d 
 
 When migrating, follow [CMS cutover](cms-migration.md) instead of starting an empty CMS as the formal source. Verify actual running port mappings: only Caddy publishes host ports. Site and CMS run as node with read-only roots, a writable media bind mount only for CMS, and /tmp tmpfs.
 
-## CI and the forced SSH key
+## Site-only deployment with a restricted SSH key
 
-Production GitHub secrets are VPS_DEPLOY_KEY, VPS_DEPLOY_TARGET and VPS_KNOWN_HOSTS. CMS_READ_TOKEN and DATABASE_URL stay in protected host runtime configuration; GitHub builds need neither. Ordinary pushes and PRs run quality checks; only manual workflow_dispatch performs code publishing.
+For a registry deployment, [check the images locally](#local-image-checks), push the tested tags to GHCR and record their registry digests with `docker buildx imagetools inspect <tag> --format '{{.Manifest.Digest}}'`.
 
-Install the dedicated public key using ops/ssh/authorized_keys.example. It restricts forwarding, PTY and shell access and passes only SSH_ORIGINAL_COMMAND to deploy-site.sh. The script accepts one allow-listed ghcr.io/<owner>/<repository>@sha256:<64 lowercase hex> reference. Do not add an unrestricted duplicate key entry. For private packages, give the host account a separate read-only GHCR pull credential, stored outside application backups; GitHub's temporary package-write token is not a VPS pull credential.
+Install the dedicated public key using `ops/ssh/authorized_keys.example` and pin the verified VPS host key in the client's `known_hosts`. The deploy key restricts forwarding, PTY and shell access. Pass one allow-listed `ghcr.io/<owner>/<repository>@sha256:<64 lowercase hex>` site reference as the SSH command. Do not add an unrestricted duplicate key entry. For private packages, give the host account a read-only GHCR pull credential stored outside application backups.
 
 Under flock, deploy-site.sh resolves the actual running site digest, starts a portless candidate, verifies process and content availability, and removes it before traffic replacement. It records previous/pending state atomically, recreates only site, reloads Caddy DNS, and checks public HTTPS. A failure after replacement restores the previous compatible site digest and exits nonzero. If rollback also fails, exit 70 retains pending-deploy.env for investigation. An idempotent digest request only smokes the live site. Cleanup is restricted to unused images in the configured repository and preserves current/previous digests.
 
-The state directory uses 0700, files 0600; deploy.env must be root-owned and not group/world writable. Preserve pending state until the running digest and failure logs have been inspected. Routine CI cannot upgrade CMS or database schema. Record the CMS digest printed by the workflow and deploy it in a separate reviewed maintenance window.
+The state directory uses 0700, files 0600; deploy.env must be root-owned and not group/world writable. Preserve pending state until the running digest and failure logs have been inspected. Deploy the recorded CMS digest in a separate reviewed maintenance window.
 
 ## CMS upgrades and rollback
 
@@ -56,6 +57,8 @@ Take a verified backup and record both running image digests and migration check
 A code rollback must be compatible with the installed schema and preserve current content. A database rollback needs a clean restored target and reconciliation of all newer writes. Switching back to the old Directus database after new CMS writes is not an ordinary image rollback.
 
 ## Local image checks
+
+Before building the release images, run `pnpm verify` with `CMS_TEST_DATABASE_URL` set to an isolated local PostgreSQL database whose name ends in `_test`.
 
 ```sh
 sh scripts/validate-operations.sh
@@ -66,6 +69,10 @@ sh scripts/test-cms-image.sh blog-cms:local
 CMS_READ_TOKEN=isolated-inspection-token-32-characters sh scripts/assert-image-secret-free.sh blog-site:local
 CMS_READ_TOKEN=isolated-inspection-token-32-characters sh scripts/assert-image-secret-free.sh blog-cms:local
 ```
+
+For the infrastructure images, `sh scripts/test-infra-image.sh caddy` (also
+`postgres` and `backup`) builds the shipping Compose target and prints its image
+ID. Scan each ID with the same HIGH/CRITICAL gate as the two applications.
 
 The CMS smoke creates its own isolated database/container/network, uses a non-superuser schema owner, proves legacy table reads denied, and tests CLI, login, Sharp upload and publication under read-only/non-root constraints. It does not contact production or modify existing containers.
 

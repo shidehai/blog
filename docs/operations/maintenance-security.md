@@ -2,7 +2,7 @@
 
 ## Release boundary
 
-Routine CI/forced SSH changes only site. CMS, SQL migrations, Compose/Caddy, PostgreSQL versions, host units and recovery tooling ship through reviewed maintenance releases. Record current/previous site and CMS digests, installed migration checksums and a verified backup before maintenance. Additive schema expansion precedes removal; old retained images must remain compatible. Never blindly apply an old schema snapshot after restoring a full database.
+The restricted SSH deploy key updates only the site. CMS, SQL migrations, Compose/Caddy, PostgreSQL versions, host units and recovery tooling ship through reviewed maintenance releases. Record current/previous site and CMS digests, installed migration checksums and a verified backup before maintenance. Additive schema expansion precedes removal; old retained images must remain compatible. Never blindly apply an old schema snapshot after restoring a full database.
 
 ## HTTP and availability
 
@@ -31,19 +31,23 @@ A full encrypted database backup contains authentication state. Content bundles 
 
 Only Caddy exposes production ports. Keep the PostgreSQL data network internal, restrict administration SSH, disable unrestricted duplicate deploy keys and use pinned host keys. CMS/media and backup staging permissions must match container UID/GID. Monitor storage and offsite backup freshness; logs and alerts must omit bodies, credentials and private file paths.
 
-Run production dependency audit and the configured OCI high/critical vulnerability scan before deploying. Maintain bounded Docker/Caddy log retention and planned host patch/reboot windows. Package/license evidence for the new editor and renderer is in author-cms/DEPENDENCIES.md. The former CMS runtime and SDK are removed; the retained offline snapshot converter has no dependency on that platform.
+Before deploying, run `pnpm audit --prod --audit-level high`. Scan the site, CMS, Caddy, PostgreSQL and backup images with a pinned Trivy release and a current vulnerability database: `trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 <image>`. Include unfixed findings and do not suppress vulnerabilities. Maintain bounded Docker/Caddy log retention and planned host patch/reboot windows. Package/license evidence for the new editor and renderer is in author-cms/DEPENDENCIES.md. The former CMS runtime and SDK are removed; the retained offline snapshot converter has no dependency on that platform.
 
-The quality job scans both actual app images as well as application dependencies;
-manual publishing repeats the image scan. Use the pinned official Trivy release
-and a current vulnerability DB, with no severity ignores or unfixed bypass.
 If download/scan infrastructure fails, record that as unverified instead of
 calling the image gate passed. Native image optimization is disabled in both
 apps because they use original img delivery. Fontsource assets keep font builds
 independent of Google Fonts; actual Sharp/libvips and CJK rendering stay covered
 by the CMS image smoke.
 
-Application runtime images use the patched Node 24.22.0/Alpine 3.23 base. Only
+Application runtime images use the patched Node 24.23.0/Alpine 3.23 base. Only
 build/development stages keep npm, Corepack and Yarn; runtime applications and
 management CLIs run node directly. The image smoke asserts the Node patch and
 absence of those global toolchains. Scan the actual final image IDs, since a
 clean application audit does not cover OS packages or the base image's npm tree.
+
+Compose builds the proxy, database and backup targets from `deploy/infra.Dockerfile`.
+The proxy keeps Caddy's standard modules and pins Smallstep's upstream go-jose v4
+migration until a tagged Caddy base ships it. PostgreSQL 17 keeps its upstream
+entrypoint and data layout; Alpine `su-exec` drops to the `postgres` user in place
+of the old Go `gosu` binary. The backup target uses the same PostgreSQL client
+version as the server. Rebuild these targets when rotating their pins.

@@ -145,6 +145,10 @@ async function startProxy() {
   const logs = path.join(root, "caddy-logs");
   await mkdir(logs, { mode: 0o700 });
   await writeFileSafe(configPath, config);
+  const { stdout: proxyImage } = await run("sh", [
+    path.join(repository, "scripts/test-infra-image.sh"),
+    "caddy",
+  ]);
   await run("docker", [
     "run",
     "--detach",
@@ -160,7 +164,7 @@ async function startProxy() {
     `${configPath}:/etc/caddy/Caddyfile:ro`,
     "--volume",
     `${logs}:/var/log/caddy`,
-    "caddy:2.10.2-alpine",
+    proxyImage.trim(),
     "caddy",
     "run",
     "--config",

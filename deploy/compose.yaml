@@ -6,7 +6,11 @@ x-logging: &default-logging
 
 services:
   caddy:
-    image: caddy:2.10.2-alpine
+    build:
+      context: ..
+      dockerfile: deploy/infra.Dockerfile
+      target: caddy
+      args: [GOPROXY]
     restart: unless-stopped
     depends_on:
       site:
@@ -121,7 +125,10 @@ services:
       retries: 3
 
   postgres:
-    image: postgres:17.9-alpine
+    build:
+      context: ..
+      dockerfile: deploy/infra.Dockerfile
+      target: postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
@@ -148,7 +155,9 @@ services:
     profiles: [backup]
     build:
       context: ..
-      dockerfile: deploy/backup.Dockerfile
+      dockerfile: deploy/infra.Dockerfile
+      target: backup
+      args: [GOPROXY]
     restart: "no"
     depends_on:
       postgres:
@@ -185,7 +194,9 @@ services:
     profiles: [restore]
     build:
       context: ..
-      dockerfile: deploy/backup.Dockerfile
+      dockerfile: deploy/infra.Dockerfile
+      target: backup
+      args: [GOPROXY]
     entrypoint: ["/usr/local/bin/blog-restore"]
     restart: "no"
     depends_on:
@@ -224,7 +235,9 @@ services:
     profiles: [maintenance]
     build:
       context: ..
-      dockerfile: deploy/backup.Dockerfile
+      dockerfile: deploy/infra.Dockerfile
+      target: backup
+      args: [GOPROXY]
     entrypoint: ["/usr/local/bin/restic-maintenance"]
     restart: "no"
     environment:

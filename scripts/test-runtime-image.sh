@@ -51,11 +51,11 @@ done
 docker exec -i "$container" node <<'JS'
   const assert = require("node:assert/strict");
   const { existsSync } = require("node:fs");
-  assert.equal(process.version, "v24.22.0");
+  assert.equal(process.version, "v24.23.0");
   for (const directory of ["/usr/local/lib/node_modules/npm", "/usr/local/lib/node_modules/corepack", "/opt/yarn-v1.22.22"]) assert.equal(existsSync(directory), false);
   const {createRequire} = require("node:module");
   const applicationRequire = createRequire("/app/frontend-v2/server.js");
-  assert.equal(applicationRequire("next/package.json").version, "15.5.28");
+  assert.equal(applicationRequire("next/package.json").version, "15.5.29");
   const notices = require("node:fs").readFileSync("/app/THIRD_PARTY_NOTICES.txt", "utf8");
   if (!notices.includes("Permission is hereby granted") || !notices.includes("LGPLv3")) process.exit(1);
   assert.ok(notices.includes("@fontsource-variable/jetbrains-mono@5.3.0"));

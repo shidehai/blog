@@ -4,7 +4,7 @@
 
 ## 首次部署
 
-先安装 Docker Engine / Compose 插件和 Git。只需一个域名，A 记录解析到 VPS 公网 IP；仅在有可用公网 IPv6 时添加 AAAA。博客使用根路径，后台使用同域名的 `/admin`。保留 SSH，放行 TCP 80、443，确认这些端口没有被其他网站占用。
+先安装 Docker Engine / Compose 插件和 Git。直接对外提供 HTTPS 时，只需一个域名，A 记录解析到 VPS 公网 IP；仅在有可用公网 IPv6 时添加 AAAA。博客使用根路径，后台使用同域名的 `/admin`。保留 SSH，放行 TCP 80、443，确认这些端口没有被其他网站占用。通过 Cloudflare Tunnel 访问时，使用下方的[隧道回源配置](#cloudflare-tunnel-回源)，不需要公网入站 80/443。
 
 先将待部署的改动合并到 `main`。代码直接放在 `/opt/blog`，无需 `current` 子目录；首次部署使用新的检出目录和空的数据目录。如果需要迁入本机文章和图片，初始化时使用后文的 `--import` 命令。
 
@@ -18,7 +18,7 @@ sh scripts/setup-vps.sh
 
 按提示输入 **博客域名、联系邮箱**，然后等待完成。域名不带 `https://` 或路径；不需要后台子域名或第二条 DNS 记录。
 
-脚本会自动生成受保护的 `.env`、数据库密码和读取令牌，准备持久目录，顺序构建两个镜像并固定实际 image ID，创建受限数据库角色、执行迁移、初始化唯一后台密码，最后启动所有服务。第一次构建需要下载依赖；小内存主机建议预留约 2 GiB swap 和至少 10 GiB 可用磁盘。
+脚本会自动生成受保护的 `.env`、数据库密码和读取令牌，准备持久目录，顺序构建 PostgreSQL、Caddy 和两个应用镜像，并固定应用的实际 image ID，创建受限数据库角色、执行迁移、初始化唯一后台密码，最后启动所有服务。第一次构建需要下载依赖；小内存主机建议预留约 2 GiB swap 和至少 10 GiB 可用磁盘。
 
 后台初始密码只保存在 VPS 私有文件中，查看方式：
 
@@ -26,9 +26,26 @@ sh scripts/setup-vps.sh
 cat /srv/blog/data/bootstrap/owner-password.txt
 ```
 
-访问 `https://你的域名` 和 `https://你的域名/admin`。Caddy 自动申请并续期证书；首次启动后仍须实际访问检查 HTTPS。后台的登录、接口、脚本、字体和认证图片都位于 `/admin` 下。
+访问 `https://你的域名` 和 `https://你的域名/admin`。直连模式下 Caddy 自动申请并续期证书；首次启动后仍须实际访问检查 HTTPS。后台的登录、接口、脚本、字体和认证图片都位于 `/admin` 下。
 
 如果失败，解决报错后重新执行脚本即可。已有配置、密码、会话和文章会保留；脚本会拒绝接管另一套 `.env` 或非空的新数据库目录。首次部署使用全新 checkout，不在当前本机日常工作区运行。
+
+## Cloudflare Tunnel 回源
+
+如果 `cloudflared` 运行在宿主机，用 Compose 2.24.4 或更高版本，在仓库根目录新建 `docker-compose.override.yml`：
+
+```yaml
+services:
+  caddy:
+    environment:
+      SITE_DOMAIN: http://${SITE_DOMAIN:?Set SITE_DOMAIN}
+    ports: !override
+      - "127.0.0.1:8080:80"
+```
+
+初始化时运行 `sh scripts/setup-vps.sh --compose-override ./docker-compose.override.yml`；平时在同一目录运行 `docker compose up -d` 会自动加载该覆盖文件。`.env` 中的 `SITE_DOMAIN` 仍只填域名，博客和后台对外都使用 HTTPS。
+
+在 Tunnel 中将该域名的服务设为 `http://127.0.0.1:8080`，保留公开域名作为 Host，不加路径。Caddy 再把 `/admin` 交给后台、其余路径交给博客。这样 HTTP 只在宿主机回环接口上使用，不会触发默认 Caddy 入口的 HTTPS 重定向。
 
 ## 带上当前本机文章和图片
 
